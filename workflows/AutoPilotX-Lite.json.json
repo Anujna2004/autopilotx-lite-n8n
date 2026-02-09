@@ -1,0 +1,3414 @@
+{
+  "name": "AutoPilotX-Lite AI Self-Healing Event-Driven Automation System",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "3bd43117-5f31-4ae8-a4b2-898b2c8d6c44",
+      "name": "Error Detection Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2224,
+        16
+      ],
+      "notes": "Captures execution failures from monitored workflows and converts them into structured incident events.\n"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "autopilot/event",
+        "options": {}
+      },
+      "id": "a713af01-13ed-4a91-827f-99381d04b4ee",
+      "name": "External Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -2224,
+        240
+      ],
+      "webhookId": "8b0b230f-29df-4d53-a172-5a6d122ac964",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            },
+            {}
+          ]
+        }
+      },
+      "id": "4344fa88-efc0-4f05-bb6f-3421d86f4334",
+      "name": "Proactive Health Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -2384,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "eventType",
+              "value": "={{ $json.eventType || $json.error?.name || 'health_check' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "source",
+              "value": "={{ $json.source || 'health_check' }}\n",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "workflowId",
+              "value": "={{ $workflow.id }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "workflowName",
+              "value": "={{ $workflow.name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c518da2f-ccc4-4129-b903-5cd6bb8b9569",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1520,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "errorMessage",
+              "value": "={{ $json.error?.message || $json.message || $json.description || 'No error message' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "errorStack",
+              "value": "={{ $json.error?.stack || $json.stack || 'No stack trace' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "errorNode",
+              "value": "={{ $json.error?.node || $json.node || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "severity",
+              "value": "={{ $json.severity || 'medium' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "affectedSystem",
+              "value": "={{ $json.system || $json.service || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "metadata",
+              "value": "={{ $json }}",
+              "type": "object"
+            },
+            {
+              "id": "id-7",
+              "name": "contextTimestamp",
+              "value": "={{ $('Workflow Configuration').item.json.timestamp }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "61abb6da-e90f-476c-9c66-983e0b2449b0",
+      "name": "Extract Error Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1296,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "4fea5c17-4aeb-4b1e-a422-f588212a3e3c",
+      "name": "Merge Event Sources",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1744,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "6b86a15e-8271-43a1-9e84-4eea711ce932",
+      "name": "GPT-4 Language Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -1072,
+        512
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "SUGNLW7ASKUTp0gA",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"severity\": \"critical|high|medium|low\",\n  \"confidence\": 0.95,\n  \"rootCause\": \"Detailed analysis of the root cause\",\n  \"recommendedAction\": \"Specific action to take\",\n  \"actionType\": \"restart_service|scale_resources|rollback_deployment|clear_cache|manual_review\",\n  \"reasoning\": \"Why this action was chosen\",\n  \"estimatedImpact\": \"Expected outcome of the action\",\n  \"requiresHumanApproval\": false\n}"
+      },
+      "id": "4cb48241-bc2a-4f57-9a27-baa65982bd4e",
+      "name": "Structured Decision Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -944,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.affectedSystem || $json.source || 'global_incidents' }}",
+        "contextWindowLength": 10
+      },
+      "id": "75c6be84-aa55-4aef-a1c4-4d9afea240e6",
+      "name": "Historical Context Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -816,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Execute remediation actions via API calls. Can restart services, scale resources, trigger deployments, or clear caches. Use this when you need to take automated corrective action.",
+        "method": "POST",
+        "url": "={{ $fromAI('api_endpoint', 'The full API endpoint URL for the remediation action (e.g., https://api.example.com/v1/services/restart)', 'string') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer <__PLACEHOLDER_VALUE__API_TOKEN__>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $fromAI('request_body', 'JSON body for the API request containing action parameters', 'json', '{}') }}",
+        "options": {}
+      },
+      "id": "86dc0bec-67c0-45f7-a6c5-7b73d912ab90",
+      "name": "API Remediation Tool",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        -688,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Query historical incident patterns and successful remediation strategies. Use this to learn from past incidents and find proven solutions.",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__Select Historical Patterns Data Table__>"
+        },
+        "returnAll": true
+      },
+      "id": "77ac25f7-88e7-4b08-948c-af23e5413a89",
+      "name": "Historical Pattern Lookup Tool",
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        -560,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Execute custom recovery logic for complex scenarios. Can perform multi-step recovery procedures, data validation, or conditional remediation flows.",
+        "jsCode": "const errorType = $input.errorType || 'unknown';\nconst severity = $input.severity || 'medium';\nconst affectedSystem = $input.affectedSystem || 'unknown';\n\n// Custom recovery logic based on error patterns\nlet recoveryAction = {\n  success: false,\n  action: 'none',\n  message: 'No recovery action determined'\n};\n\n// Pattern matching for common issues\nif (errorType.includes('timeout') || errorType.includes('connection')) {\n  recoveryAction = {\n    success: true,\n    action: 'retry_with_backoff',\n    message: 'Implementing exponential backoff retry strategy',\n    parameters: { maxRetries: 3, backoffMultiplier: 2 }\n  };\n} else if (errorType.includes('memory') || errorType.includes('oom')) {\n  recoveryAction = {\n    success: true,\n    action: 'restart_and_scale',\n    message: 'Restarting service and increasing memory allocation',\n    parameters: { memoryIncrease: '50%' }\n  };\n} else if (errorType.includes('rate_limit') || errorType.includes('quota')) {\n  recoveryAction = {\n    success: true,\n    action: 'throttle_requests',\n    message: 'Implementing request throttling',\n    parameters: { delayMs: 1000 }\n  };\n}\n\nreturn recoveryAction;"
+      },
+      "id": "5d6b4fcd-87fc-467a-937e-c13a2ad44fae",
+      "name": "Custom Recovery Logic Tool",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        -432,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "critical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Critical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "high",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "High"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Medium"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "low",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Low/Review"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "459c03c8-12bc-401a-8ffd-1c2c56679aac",
+      "name": "Route by Severity & Confidence",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -224,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.actionEndpoint || 'https://api.example.com/v1/remediation/execute' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer <__PLACEHOLDER_VALUE__REMEDIATION_API_KEY__>"
+            },
+            {
+              "name": "X-Severity",
+              "value": "={{ $json.severity }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { action: $json.actionType, severity: $json.severity, parameters: $json.actionParameters || {}, timestamp: $now.toISO(), workflowId: $workflow.id } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "b250be87-bfdb-41ce-8234-3d82b544ba3e",
+      "name": "Execute Critical Remediation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.actionEndpoint || 'https://api.example.com/v1/remediation/execute' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer <__PLACEHOLDER_VALUE__REMEDIATION_API_KEY__>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { action: $json.actionType, severity: $json.severity, parameters: $json.actionParameters || {}, timestamp: $now.toISO(), workflowId: $workflow.id } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "78dcdd20-1bc5-4295-8904-d2e6f9eb7509",
+      "name": "Execute High Priority Action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        224,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "id": "49d3140a-87f1-46ba-82ec-54282f94ba2b",
+      "name": "Wait for System Stabilization",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        96
+      ],
+      "webhookId": "576b4f8c-33c4-4195-bc97-d2924e85e57c"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.verificationEndpoint || 'https://api.example.com/v1/health/check' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <__PLACEHOLDER_VALUE__MONITORING_API_KEY__>"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "d3e8c09c-87c1-4094-bdee-7e3b742bc3e4",
+      "name": "Verify Remediation Success",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        672,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "healthy",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "id-2",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": "200",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "798fdb39-8018-4558-9564-451b58dbb706",
+      "name": "Check Remediation Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__Select Learning Database Table__>"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "incidentId": "={{ $('Extract Error Context').item.json.errorNode + '_' + Date.now() }}",
+            "severity": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)').item.json.severity }}",
+            "rootCause": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)').item.json.rootCause }}",
+            "actionTaken": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)').item.json.actionType }}",
+            "outcome": "success",
+            "confidence": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)').item.json.confidence }}",
+            "reasoning": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)').item.json.reasoning }}",
+            "verificationStatus": "={{ $json.status }}",
+            "resolutionTimeSeconds": "={{ Math.floor((new Date() - new Date($('Workflow Configuration').item.json.timestamp)) / 1000) }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "adacaeae-e963-4ad6-8abf-ca8afbb6af5d",
+      "name": "Log Success to Learning DB",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__Select Failure Log Data Table__>"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "incidentId": "={{ $('Extract Error Context').item.json.errorNode + '_' + Date.now() }}",
+            "severity": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)').item.json.severity }}",
+            "rootCause": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)').item.json.rootCause }}",
+            "actionAttempted": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)').item.json.actionType }}",
+            "outcome": "failure",
+            "failureReason": "={{ $json.error || $json.message || 'Verification failed' }}",
+            "requiresEscalation": true,
+            "verificationStatus": "={{ $json.status || 'unhealthy' }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "580002b0-36af-42ad-b11e-a8a4e7487148",
+      "name": "Log Failure & Escalate",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "fg558zOsjOAjmLfB",
+          "mode": "list",
+          "cachedResultName": "incident_logs",
+          "cachedResultUrl": "/projects/YQ5qcYvoLC5Xsd2A/datatables/fg558zOsjOAjmLfB"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "{{ $json.timestamp }}",
+            "severity": "={{ $json.severity }}",
+            "recommendedAction": "={{ $json.recommendedAction }}",
+            "confidence": "={{ $json.confidence }}",
+            "source": "{{ $json.source }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recommendedAction",
+              "displayName": "recommendedAction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "cba3c194-14d0-4ef1-bdee-1c9f2121246b",
+      "name": "Log Medium Priority Action",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__Select Data Table for Human Review Queue__>"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "incidentId": "={{ $('Extract Error Context').item.json.errorNode + '_' + Date.now() }}",
+            "severity": "={{ $json.severity }}",
+            "rootCause": "={{ $json.rootCause }}",
+            "recommendedAction": "={{ $json.recommendedAction }}",
+            "actionType": "={{ $json.actionType }}",
+            "confidence": "={{ $json.confidence }}",
+            "reasoning": "={{ $json.reasoning }}",
+            "requiresHumanApproval": "={{ $json.requiresHumanApproval }}",
+            "status": "pending_review",
+            "reviewedBy": {},
+            "reviewedAt": {}
+          }
+        },
+        "options": {}
+      },
+      "id": "61ac8487-cae7-4114-825f-4386c88c6741",
+      "name": "Queue for Human Review",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "totalIncidents"
+            },
+            {
+              "fieldToAggregate": "severity"
+            },
+            {
+              "fieldToAggregate": "outcome"
+            },
+            {
+              "fieldToAggregate": "confidence"
+            },
+            {
+              "fieldToAggregate": "resolutionTimeSeconds"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f3e79e53-9949-42b2-adb0-647b9230e51b",
+      "name": "Aggregate Learning Metrics",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "fg558zOsjOAjmLfB",
+          "mode": "list",
+          "cachedResultName": "incident_logs",
+          "cachedResultUrl": "/projects/YQ5qcYvoLC5Xsd2A/datatables/fg558zOsjOAjmLfB"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "severity": "={{ $json.severitySummary }}",
+            "confidence": "={{ Number($json.avgConfidence) }}\n",
+            "recommendedAction": "\"optimization_summary\"",
+            "source": "\"learning_engine\""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recommendedAction",
+              "displayName": "recommendedAction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "8a77cd9e-8d12-4626-af04-64938e6b1a5c",
+      "name": "Store Optimization Insights",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2176,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://httpbin.org/status/500",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -2208,
+        640
+      ],
+      "id": "1b5e777e-c1ed-4dcc-be67-e7d7265b2883",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "618ecceb-5f7a-41a8-88e5-c2550b30e559",
+              "leftValue": "={{$json.statusCode}}",
+              "rightValue": "200",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2032,
+        672
+      ],
+      "id": "484eb20d-95f5-4abb-9ac1-dcf30d63e187",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5ab55311-259a-443d-be35-be298b315a14",
+              "name": "source",
+              "value": "health_check",
+              "type": "string"
+            },
+            {
+              "id": "acd5c5e2-914e-4958-9db6-10576f84f49e",
+              "name": "service",
+              "value": "payment-api",
+              "type": "string"
+            },
+            {
+              "id": "80e3c3a0-c8c2-486a-ad24-5a1e8f93be1f",
+              "name": "error_code",
+              "value": "HEALTH_CHECK_FAILED",
+              "type": "string"
+            },
+            {
+              "id": "4f677482-be73-4835-b2da-2209e72377a4",
+              "name": "details",
+              "value": "Service not responding to health check",
+              "type": "string"
+            },
+            {
+              "id": "994d2d84-35ee-4f66-ac59-32c9393808da",
+              "name": "count",
+              "value": "1",
+              "type": "string"
+            },
+            {
+              "id": "f8b2dc87-f090-44ed-9c1e-b964a8f93df0",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1760,
+        640
+      ],
+      "id": "9d3b9b0e-f5bb-44a0-857a-23fb637f5221",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "24536d0b-f549-4ba0-9355-6e20d26755d2",
+              "name": "alert_type",
+              "value": "CRITICAL",
+              "type": "string"
+            },
+            {
+              "id": "0b1854f1-50c9-441e-ab35-458fce6c32a5",
+              "name": "alert_message",
+              "value": "Critical incident detected and ops team notified",
+              "type": "string"
+            },
+            {
+              "id": "489e0628-85da-404e-a1cf-aaf401453c57",
+              "name": "alert_channel",
+              "value": "slack-critical",
+              "type": "string"
+            },
+            {
+              "id": "30e3c7e1-0fb5-4f02-bb30-326a0fceff7a",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "id": "089996ae-9c1a-42df-9a81-0f9c37d13b2e",
+      "name": "Alert Ops Team – Critical (Mock)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3ba157a8-3c06-46ff-b330-110b75d60f05",
+              "name": "alert_type",
+              "value": "ESCALATION",
+              "type": "string"
+            },
+            {
+              "id": "a69fcd58-8759-4c98-b8c4-16f76f8326cb",
+              "name": "alert_message",
+              "value": "Remediation failed. Incident escalated to human review.",
+              "type": "string"
+            },
+            {
+              "id": "1cd54ca6-d110-41ee-8c85-ac521ad08640",
+              "name": "severity",
+              "value": "={{$json.severity}}",
+              "type": "string"
+            },
+            {
+              "id": "391aeb32-f003-433a-9072-f67d5214949a",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        192
+      ],
+      "id": "9d685455-719f-4321-976c-f77e33deea7c",
+      "name": "Notify Team – Remediation Failed (Mock)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "78608334-049a-4013-b133-125c5b9d1074",
+              "name": "report_type",
+              "value": "INCIDENT_REPORT",
+              "type": "string"
+            },
+            {
+              "id": "8bdb5977-a8d1-4839-b8cf-081eec850f6e",
+              "name": "report_status",
+              "value": "SENT (MOCK)",
+              "type": "string"
+            },
+            {
+              "id": "39542c4f-2c82-4835-a677-520a94de5e3b",
+              "name": "report_message",
+              "value": "Detailed incident report generated and sent to operations team.",
+              "type": "string"
+            },
+            {
+              "id": "901789a9-7f77-4440-a5b5-e30b0e451f6b",
+              "name": "severity",
+              "value": "={{$json.severity}}",
+              "type": "string"
+            },
+            {
+              "id": "d326e004-76e7-45a9-8799-20182acb9a70",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1568,
+        192
+      ],
+      "id": "ed227ab2-b9a5-40aa-a15f-e45fff75c337",
+      "name": "Send Detailed Incident Report (Mock)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5590b5f6-1252-4f90-a307-ab6965b83700",
+              "name": "review_type",
+              "value": "MANUAL_REVIEW",
+              "type": "string"
+            },
+            {
+              "id": "080e88e8-ec04-4f0c-bca7-6dc97237b09a",
+              "name": "review_message",
+              "value": "AI confidence below threshold. Incident queued for human review.",
+              "type": "string"
+            },
+            {
+              "id": "e2ee0345-8691-4652-acd8-0fda9ee0e439",
+              "name": "severity",
+              "value": "={{$json.severity}}",
+              "type": "string"
+            },
+            {
+              "id": "61e75f12-2759-40a6-afa6-7a80963eb860",
+              "name": "queued_for_review",
+              "value": "true",
+              "type": "string"
+            },
+            {
+              "id": "a526ccce-6cfa-4085-8864-381f51283b3c",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        576
+      ],
+      "id": "915b38ee-7e79-43fb-814b-a598cbe1d52e",
+      "name": "Notify Team – Manual Review (Mock)"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.errorMessage + '\\n\\nContext:\\n' + JSON.stringify($json, null, 2) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are AutoPilotX-Lite, an AI-powered self-healing automation system.\n\nYour mission: Analyze incidents, determine root causes, and autonomously execute corrective actions.\n\n## Analysis Framework:\n1. **Severity Assessment**: Classify as critical, high, medium, or low based on:\n   - System impact (downtime, data loss, security breach)\n   - User impact (number affected, business criticality)\n   - Urgency (immediate action needed vs. can wait)\n\n2. **Root Cause Analysis**: Examine:\n   - Error messages and stack traces\n   - System metrics and resource utilization\n   - Recent changes or deployments\n   - Historical patterns from similar incidents\n\n3. **Decision Intelligence**: Determine:\n   - Most appropriate remediation action\n   - Confidence level in the solution\n   - Whether human approval is required\n   - Estimated impact and success probability\n\n4. **Tool Selection**: Use available tools:\n   - API Remediation Tool: For service restarts, scaling, deployments\n   - Historical Pattern Lookup: To find proven solutions\n   - Custom Recovery Logic: For complex multi-step procedures\n\n## Decision Criteria:\n- **Critical**: Immediate automated action (service down, security breach)\n- **High**: Automated action with notification (performance degradation, errors)\n- **Medium**: Log and monitor (warnings, non-critical issues)\n- **Low**: Queue for review (informational, optimization opportunities)\n\n## Output Requirements:\nProvide structured JSON with severity, confidence, rootCause, recommendedAction, actionType, reasoning, estimatedImpact, and requiresHumanApproval.\n\nBe decisive but cautious. When in doubt, escalate to human review."
+        }
+      },
+      "id": "251bb6d0-6e3b-44e2-96fa-f78ab7e330d6",
+      "name": "AI Decision Intelligence Engine (Disabled – Credit Limit)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -784,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "644b0771-2686-4692-ae39-335ee17dc9f7",
+              "name": "severity",
+              "value": "medium",
+              "type": "string"
+            },
+            {
+              "id": "d1b6fe52-4408-4587-aac6-8819f5bb77fe",
+              "name": "confidence",
+              "value": "0.78",
+              "type": "string"
+            },
+            {
+              "id": "b61c3ca5-faa8-4e37-926b-02e07ab9dbea",
+              "name": "recommendedAction",
+              "value": "restart_service",
+              "type": "string"
+            },
+            {
+              "id": "b5438d81-8d90-4c1c-8d04-f8a399f9a143",
+              "name": "requiresHumanReview",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1088,
+        288
+      ],
+      "id": "92fbc656-2331-4eb8-b045-698c5639c5a9",
+      "name": "Rule-Based Decision Engine"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9dacfdd0-396d-4535-a0fd-3f591a0a145e",
+              "name": "avgConfidence ",
+              "value": "={{ $json.confidence.reduce((a,b)=>a+b,0) / $json.confidence.length }}",
+              "type": "string"
+            },
+            {
+              "id": "ba870ea4-6acc-4f6b-96e2-009023837be7",
+              "name": "severitySummary",
+              "value": "={{ $json.severity.join(\", \") }}",
+              "type": "string"
+            },
+            {
+              "id": "ea973b1e-fa2b-4039-8c79-61778e86dc99",
+              "name": "incidentCount",
+              "value": "={{ $json.severity.length }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2000,
+        288
+      ],
+      "id": "9ab15ef5-90d8-4a83-a177-ed74454cc107",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bSiF3T-OzjdCB-dG1y2uBnGHa390FwcjTF11GKa0v8s",
+          "mode": "list",
+          "cachedResultName": "optimization_insights",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bSiF3T-OzjdCB-dG1y2uBnGHa390FwcjTF11GKa0v8s/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bSiF3T-OzjdCB-dG1y2uBnGHa390FwcjTF11GKa0v8s/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now }}",
+            "severitySummary": "={{ $json.severitySummary }}",
+            "avgConfidence": "={{ $json.avgConfidence }}",
+            "incidentCount": "={{ $json.incidentCount }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "severitySummary",
+              "displayName": "severitySummary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "avgConfidence",
+              "displayName": "avgConfidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "incidentCount",
+              "displayName": "incidentCount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        336,
+        336
+      ],
+      "id": "a6c7bd40-c2f1-469b-bde1-ef3b4427be50",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "TsRVOpW8b2sVNRcy",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "autopilot/event",
+        "options": {}
+      },
+      "id": "3e7f3d00-5221-4ced-91cb-ee17c9ae5539",
+      "name": "External Event Webhook1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -4192,
+        608
+      ],
+      "webhookId": "8b0b230f-29df-4d53-a172-5a6d122ac964",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            },
+            {}
+          ]
+        }
+      },
+      "id": "3f16ae20-1531-4537-96a9-7ce3189f665c",
+      "name": "Proactive Health Check1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -4352,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "eventType",
+              "value": "={{ $json.eventType || $json.error?.name || 'health_check' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "source",
+              "value": "={{ $json.source || 'health_check' }}\n",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "workflowId",
+              "value": "={{ $workflow.id }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "workflowName",
+              "value": "={{ $workflow.name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "06284acd-9abd-4a25-b659-beef6d144133",
+      "name": "Workflow Configuration1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -3488,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "errorMessage",
+              "value": "={{ $json.error?.message || $json.message || $json.description || 'No error message' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "errorStack",
+              "value": "={{ $json.error?.stack || $json.stack || 'No stack trace' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "errorNode",
+              "value": "={{ $json.error?.node || $json.node || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-4",
+              "name": "severity",
+              "value": "={{ $json.severity || 'medium' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-5",
+              "name": "affectedSystem",
+              "value": "={{ $json.system || $json.service || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "id-6",
+              "name": "metadata",
+              "value": "={{ $json }}",
+              "type": "object"
+            },
+            {
+              "id": "id-7",
+              "name": "contextTimestamp",
+              "value": "={{ $('Workflow Configuration1').item.json.timestamp }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "91c1c6ac-46ab-4f78-9251-efd3e56e7ef4",
+      "name": "Extract Error Context1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -3264,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "5a138499-496a-4f2e-a797-5068c1098b26",
+      "name": "Merge Event Sources1",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -3712,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "42db2572-73ee-4985-9f66-a663f67b465f",
+      "name": "GPT-4 Language Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -3040,
+        880
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "SUGNLW7ASKUTp0gA",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"severity\": \"critical|high|medium|low\",\n  \"confidence\": 0.95,\n  \"rootCause\": \"Detailed analysis of the root cause\",\n  \"recommendedAction\": \"Specific action to take\",\n  \"actionType\": \"restart_service|scale_resources|rollback_deployment|clear_cache|manual_review\",\n  \"reasoning\": \"Why this action was chosen\",\n  \"estimatedImpact\": \"Expected outcome of the action\",\n  \"requiresHumanApproval\": false\n}"
+      },
+      "id": "428939c3-a509-4b7b-9379-b449656be037",
+      "name": "Structured Decision Output1",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -2912,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.affectedSystem || $json.source || 'global_incidents' }}",
+        "contextWindowLength": 10
+      },
+      "id": "84219cf7-bb3d-4cf1-9b76-d0c1d5ded845",
+      "name": "Historical Context Memory1",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -2784,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Execute remediation actions via API calls. Can restart services, scale resources, trigger deployments, or clear caches. Use this when you need to take automated corrective action.",
+        "method": "POST",
+        "url": "={{ $fromAI('api_endpoint', 'The full API endpoint URL for the remediation action (e.g., https://api.example.com/v1/services/restart)', 'string') }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer <__PLACEHOLDER_VALUE__API_TOKEN__>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $fromAI('request_body', 'JSON body for the API request containing action parameters', 'json', '{}') }}",
+        "options": {}
+      },
+      "id": "5b45651b-debf-4b55-9d23-84f9ca525a5b",
+      "name": "API Remediation Tool1",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.3,
+      "position": [
+        -2656,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Query historical incident patterns and successful remediation strategies. Use this to learn from past incidents and find proven solutions.",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__Select Historical Patterns Data Table__>"
+        },
+        "returnAll": true
+      },
+      "id": "95e06383-8272-4a78-a5d5-79c89c4a6037",
+      "name": "Historical Pattern Lookup Tool1",
+      "type": "n8n-nodes-base.dataTableTool",
+      "typeVersion": 1.1,
+      "position": [
+        -2528,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Execute custom recovery logic for complex scenarios. Can perform multi-step recovery procedures, data validation, or conditional remediation flows.",
+        "jsCode": "const errorType = $input.errorType || 'unknown';\nconst severity = $input.severity || 'medium';\nconst affectedSystem = $input.affectedSystem || 'unknown';\n\n// Custom recovery logic based on error patterns\nlet recoveryAction = {\n  success: false,\n  action: 'none',\n  message: 'No recovery action determined'\n};\n\n// Pattern matching for common issues\nif (errorType.includes('timeout') || errorType.includes('connection')) {\n  recoveryAction = {\n    success: true,\n    action: 'retry_with_backoff',\n    message: 'Implementing exponential backoff retry strategy',\n    parameters: { maxRetries: 3, backoffMultiplier: 2 }\n  };\n} else if (errorType.includes('memory') || errorType.includes('oom')) {\n  recoveryAction = {\n    success: true,\n    action: 'restart_and_scale',\n    message: 'Restarting service and increasing memory allocation',\n    parameters: { memoryIncrease: '50%' }\n  };\n} else if (errorType.includes('rate_limit') || errorType.includes('quota')) {\n  recoveryAction = {\n    success: true,\n    action: 'throttle_requests',\n    message: 'Implementing request throttling',\n    parameters: { delayMs: 1000 }\n  };\n}\n\nreturn recoveryAction;"
+      },
+      "id": "60708a2e-8294-471a-8e30-42e487def48c",
+      "name": "Custom Recovery Logic Tool1",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        -2400,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "critical",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Critical"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "high",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "High"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "medium",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Medium"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.severity }}",
+                    "rightValue": "low",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Low/Review"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "04862fa0-43bd-4e6c-acd1-697033f50183",
+      "name": "Route by Severity & Confidence1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -2192,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.actionEndpoint || 'https://api.example.com/v1/remediation/execute' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer <__PLACEHOLDER_VALUE__REMEDIATION_API_KEY__>"
+            },
+            {
+              "name": "X-Severity",
+              "value": "={{ $json.severity }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { action: $json.actionType, severity: $json.severity, parameters: $json.actionParameters || {}, timestamp: $now.toISO(), workflowId: $workflow.id } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "e50c8ae6-b084-414b-b73c-c6fb0d76617a",
+      "name": "Execute Critical Remediation1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -1968,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.actionEndpoint || 'https://api.example.com/v1/remediation/execute' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer <__PLACEHOLDER_VALUE__REMEDIATION_API_KEY__>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { action: $json.actionType, severity: $json.severity, parameters: $json.actionParameters || {}, timestamp: $now.toISO(), workflowId: $workflow.id } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "4483721b-7244-4a3b-ba40-c5add39146ec",
+      "name": "Execute High Priority Action1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -1744,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "id": "fc8714ed-dced-4c3d-a4e2-dc85af1f86a7",
+      "name": "Wait for System Stabilization1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1520,
+        464
+      ],
+      "webhookId": "576b4f8c-33c4-4195-bc97-d2924e85e57c"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.verificationEndpoint || 'https://api.example.com/v1/health/check' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer <__PLACEHOLDER_VALUE__MONITORING_API_KEY__>"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "8d39e35d-6f2a-4a1c-a8cb-5c1f12743858",
+      "name": "Verify Remediation Success1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -1296,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "id-1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "healthy",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "id-2",
+              "leftValue": "={{ $json.statusCode }}",
+              "rightValue": "200",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "c2cc9b6c-b1de-4205-98a7-c0b7af06f02b",
+      "name": "Check Remediation Success1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1072,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__Select Learning Database Table__>"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "incidentId": "={{ $('Extract Error Context1').item.json.errorNode + '_' + Date.now() }}",
+            "severity": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)1').item.json.severity }}",
+            "rootCause": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)1').item.json.rootCause }}",
+            "actionTaken": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)1').item.json.actionType }}",
+            "outcome": "success",
+            "confidence": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)1').item.json.confidence }}",
+            "reasoning": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)1').item.json.reasoning }}",
+            "verificationStatus": "={{ $json.status }}",
+            "resolutionTimeSeconds": "={{ Math.floor((new Date() - new Date($('Workflow Configuration1').item.json.timestamp)) / 1000) }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "6371d637-b7ac-40de-aa5c-221a1e36a0d8",
+      "name": "Log Success to Learning DB1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__Select Failure Log Data Table__>"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "incidentId": "={{ $('Extract Error Context1').item.json.errorNode + '_' + Date.now() }}",
+            "severity": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)1').item.json.severity }}",
+            "rootCause": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)1').item.json.rootCause }}",
+            "actionAttempted": "={{ $('AI Decision Intelligence Engine (Disabled – Credit Limit)1').item.json.actionType }}",
+            "outcome": "failure",
+            "failureReason": "={{ $json.error || $json.message || 'Verification failed' }}",
+            "requiresEscalation": true,
+            "verificationStatus": "={{ $json.status || 'unhealthy' }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "8952f62c-6aea-44c7-81c9-2069fd4a654f",
+      "name": "Log Failure & Escalate1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -848,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "fg558zOsjOAjmLfB",
+          "mode": "list",
+          "cachedResultName": "incident_logs",
+          "cachedResultUrl": "/projects/YQ5qcYvoLC5Xsd2A/datatables/fg558zOsjOAjmLfB"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "{{ $json.timestamp }}",
+            "severity": "={{ $json.severity }}",
+            "recommendedAction": "={{ $json.recommendedAction }}",
+            "confidence": "={{ $json.confidence }}",
+            "source": "{{ $json.source }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recommendedAction",
+              "displayName": "recommendedAction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "d9f1361a-c421-49e4-91e6-80528343cc7d",
+      "name": "Log Medium Priority Action1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "<__PLACEHOLDER_VALUE__Select Data Table for Human Review Queue__>"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "incidentId": "={{ $('Extract Error Context1').item.json.errorNode + '_' + Date.now() }}",
+            "severity": "={{ $json.severity }}",
+            "rootCause": "={{ $json.rootCause }}",
+            "recommendedAction": "={{ $json.recommendedAction }}",
+            "actionType": "={{ $json.actionType }}",
+            "confidence": "={{ $json.confidence }}",
+            "reasoning": "={{ $json.reasoning }}",
+            "requiresHumanApproval": "={{ $json.requiresHumanApproval }}",
+            "status": "pending_review",
+            "reviewedBy": {},
+            "reviewedAt": {}
+          }
+        },
+        "options": {}
+      },
+      "id": "5c429e76-389f-4254-a489-286cf42bbb81",
+      "name": "Queue for Human Review1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -400,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "totalIncidents"
+            },
+            {
+              "fieldToAggregate": "severity"
+            },
+            {
+              "fieldToAggregate": "outcome"
+            },
+            {
+              "fieldToAggregate": "confidence"
+            },
+            {
+              "fieldToAggregate": "resolutionTimeSeconds"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "de3c289a-6f54-4ca2-9e91-a80c7815c02e",
+      "name": "Aggregate Learning Metrics1",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "fg558zOsjOAjmLfB",
+          "mode": "list",
+          "cachedResultName": "incident_logs",
+          "cachedResultUrl": "/projects/YQ5qcYvoLC5Xsd2A/datatables/fg558zOsjOAjmLfB"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "severity": "={{ $json.severitySummary }}",
+            "confidence": "={{ Number($json.avgConfidence) }}\n",
+            "recommendedAction": "\"optimization_summary\"",
+            "source": "\"learning_engine\""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "severity",
+              "displayName": "severity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recommendedAction",
+              "displayName": "recommendedAction",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e8556064-4870-404f-9961-cc2c79aa0f59",
+      "name": "Store Optimization Insights1",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        208,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://httpbin.org/status/500",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -4176,
+        1008
+      ],
+      "id": "f3373846-dde0-42a6-b337-3e0e9a56314e",
+      "name": "HTTP Request1",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "618ecceb-5f7a-41a8-88e5-c2550b30e559",
+              "leftValue": "={{$json.statusCode}}",
+              "rightValue": "200",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -4000,
+        1040
+      ],
+      "id": "6776d640-8e0a-4d45-be5d-db1a22d66808",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5ab55311-259a-443d-be35-be298b315a14",
+              "name": "source",
+              "value": "health_check",
+              "type": "string"
+            },
+            {
+              "id": "acd5c5e2-914e-4958-9db6-10576f84f49e",
+              "name": "service",
+              "value": "payment-api",
+              "type": "string"
+            },
+            {
+              "id": "80e3c3a0-c8c2-486a-ad24-5a1e8f93be1f",
+              "name": "error_code",
+              "value": "HEALTH_CHECK_FAILED",
+              "type": "string"
+            },
+            {
+              "id": "4f677482-be73-4835-b2da-2209e72377a4",
+              "name": "details",
+              "value": "Service not responding to health check",
+              "type": "string"
+            },
+            {
+              "id": "994d2d84-35ee-4f66-ac59-32c9393808da",
+              "name": "count",
+              "value": "1",
+              "type": "string"
+            },
+            {
+              "id": "f8b2dc87-f090-44ed-9c1e-b964a8f93df0",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -3728,
+        1008
+      ],
+      "id": "b5b023ee-f410-40f5-a192-ced85ad2c4e6",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "24536d0b-f549-4ba0-9355-6e20d26755d2",
+              "name": "alert_type",
+              "value": "CRITICAL",
+              "type": "string"
+            },
+            {
+              "id": "0b1854f1-50c9-441e-ab35-458fce6c32a5",
+              "name": "alert_message",
+              "value": "Critical incident detected and ops team notified",
+              "type": "string"
+            },
+            {
+              "id": "489e0628-85da-404e-a1cf-aaf401453c57",
+              "name": "alert_channel",
+              "value": "slack-critical",
+              "type": "string"
+            },
+            {
+              "id": "30e3c7e1-0fb5-4f02-bb30-326a0fceff7a",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1744,
+        368
+      ],
+      "id": "6eb1f08b-597a-499c-beb6-cc9215cb7adc",
+      "name": "Alert Ops Team – Critical (Mock)1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3ba157a8-3c06-46ff-b330-110b75d60f05",
+              "name": "alert_type",
+              "value": "ESCALATION",
+              "type": "string"
+            },
+            {
+              "id": "a69fcd58-8759-4c98-b8c4-16f76f8326cb",
+              "name": "alert_message",
+              "value": "Remediation failed. Incident escalated to human review.",
+              "type": "string"
+            },
+            {
+              "id": "1cd54ca6-d110-41ee-8c85-ac521ad08640",
+              "name": "severity",
+              "value": "={{$json.severity}}",
+              "type": "string"
+            },
+            {
+              "id": "391aeb32-f003-433a-9072-f67d5214949a",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -624,
+        560
+      ],
+      "id": "61cc8743-a945-47af-848e-bfde9b2cac72",
+      "name": "Notify Team – Remediation Failed (Mock)1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "78608334-049a-4013-b133-125c5b9d1074",
+              "name": "report_type",
+              "value": "INCIDENT_REPORT",
+              "type": "string"
+            },
+            {
+              "id": "8bdb5977-a8d1-4839-b8cf-081eec850f6e",
+              "name": "report_status",
+              "value": "SENT (MOCK)",
+              "type": "string"
+            },
+            {
+              "id": "39542c4f-2c82-4835-a677-520a94de5e3b",
+              "name": "report_message",
+              "value": "Detailed incident report generated and sent to operations team.",
+              "type": "string"
+            },
+            {
+              "id": "901789a9-7f77-4440-a5b5-e30b0e451f6b",
+              "name": "severity",
+              "value": "={{$json.severity}}",
+              "type": "string"
+            },
+            {
+              "id": "d326e004-76e7-45a9-8799-20182acb9a70",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -400,
+        560
+      ],
+      "id": "474081dd-1287-4480-b283-111b54aa4d19",
+      "name": "Send Detailed Incident Report (Mock)1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5590b5f6-1252-4f90-a307-ab6965b83700",
+              "name": "review_type",
+              "value": "MANUAL_REVIEW",
+              "type": "string"
+            },
+            {
+              "id": "080e88e8-ec04-4f0c-bca7-6dc97237b09a",
+              "name": "review_message",
+              "value": "AI confidence below threshold. Incident queued for human review.",
+              "type": "string"
+            },
+            {
+              "id": "e2ee0345-8691-4652-acd8-0fda9ee0e439",
+              "name": "severity",
+              "value": "={{$json.severity}}",
+              "type": "string"
+            },
+            {
+              "id": "61e75f12-2759-40a6-afa6-7a80963eb860",
+              "name": "queued_for_review",
+              "value": "true",
+              "type": "string"
+            },
+            {
+              "id": "a526ccce-6cfa-4085-8864-381f51283b3c",
+              "name": "timestamp",
+              "value": "={{$now}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -624,
+        944
+      ],
+      "id": "ac4023aa-5645-4b3d-af3c-89f15127f976",
+      "name": "Notify Team – Manual Review (Mock)1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.errorMessage + '\\n\\nContext:\\n' + JSON.stringify($json, null, 2) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are AutoPilotX-Lite, an AI-powered self-healing automation system.\n\nYour mission: Analyze incidents, determine root causes, and autonomously execute corrective actions.\n\n## Analysis Framework:\n1. **Severity Assessment**: Classify as critical, high, medium, or low based on:\n   - System impact (downtime, data loss, security breach)\n   - User impact (number affected, business criticality)\n   - Urgency (immediate action needed vs. can wait)\n\n2. **Root Cause Analysis**: Examine:\n   - Error messages and stack traces\n   - System metrics and resource utilization\n   - Recent changes or deployments\n   - Historical patterns from similar incidents\n\n3. **Decision Intelligence**: Determine:\n   - Most appropriate remediation action\n   - Confidence level in the solution\n   - Whether human approval is required\n   - Estimated impact and success probability\n\n4. **Tool Selection**: Use available tools:\n   - API Remediation Tool: For service restarts, scaling, deployments\n   - Historical Pattern Lookup: To find proven solutions\n   - Custom Recovery Logic: For complex multi-step procedures\n\n## Decision Criteria:\n- **Critical**: Immediate automated action (service down, security breach)\n- **High**: Automated action with notification (performance degradation, errors)\n- **Medium**: Log and monitor (warnings, non-critical issues)\n- **Low**: Queue for review (informational, optimization opportunities)\n\n## Output Requirements:\nProvide structured JSON with severity, confidence, rootCause, recommendedAction, actionType, reasoning, estimatedImpact, and requiresHumanApproval.\n\nBe decisive but cautious. When in doubt, escalate to human review."
+        }
+      },
+      "id": "1014cac7-5d85-46ee-9285-d988bcfb5ef7",
+      "name": "AI Decision Intelligence Engine (Disabled – Credit Limit)1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -2752,
+        1104
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "644b0771-2686-4692-ae39-335ee17dc9f7",
+              "name": "severity",
+              "value": "medium",
+              "type": "string"
+            },
+            {
+              "id": "d1b6fe52-4408-4587-aac6-8819f5bb77fe",
+              "name": "confidence",
+              "value": "0.78",
+              "type": "string"
+            },
+            {
+              "id": "b61c3ca5-faa8-4e37-926b-02e07ab9dbea",
+              "name": "recommendedAction",
+              "value": "restart_service",
+              "type": "string"
+            },
+            {
+              "id": "b5438d81-8d90-4c1c-8d04-f8a399f9a143",
+              "name": "requiresHumanReview",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -3056,
+        656
+      ],
+      "id": "173a9342-9de8-4e7d-af3b-dc6e34486ddc",
+      "name": "Rule-Based Decision Engine1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9dacfdd0-396d-4535-a0fd-3f591a0a145e",
+              "name": "avgConfidence ",
+              "value": "={{ $json.confidence.reduce((a,b)=>a+b,0) / $json.confidence.length }}",
+              "type": "string"
+            },
+            {
+              "id": "ba870ea4-6acc-4f6b-96e2-009023837be7",
+              "name": "severitySummary",
+              "value": "={{ $json.severity.join(\", \") }}",
+              "type": "string"
+            },
+            {
+              "id": "ea973b1e-fa2b-4039-8c79-61778e86dc99",
+              "name": "incidentCount",
+              "value": "={{ $json.severity.length }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        32,
+        656
+      ],
+      "id": "3599cca2-4d46-436b-a7a4-c32dedc46a17",
+      "name": "Edit Fields3"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bSiF3T-OzjdCB-dG1y2uBnGHa390FwcjTF11GKa0v8s",
+          "mode": "list",
+          "cachedResultName": "optimization_insights",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bSiF3T-OzjdCB-dG1y2uBnGHa390FwcjTF11GKa0v8s/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bSiF3T-OzjdCB-dG1y2uBnGHa390FwcjTF11GKa0v8s/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now }}",
+            "severitySummary": "={{ $json.severitySummary }}",
+            "avgConfidence": "={{ $json.avgConfidence }}",
+            "incidentCount": "={{ $json.incidentCount }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "severitySummary",
+              "displayName": "severitySummary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "avgConfidence",
+              "displayName": "avgConfidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "incidentCount",
+              "displayName": "incidentCount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1632,
+        704
+      ],
+      "id": "141ab962-5bfe-454b-bf1b-7838f5229716",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "TsRVOpW8b2sVNRcy",
+          "name": "Google Sheets account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Alert Ops Team – Critical (Mock)": [
+      {
+        "json": {
+          "source": "external",
+          "service": "payment-api",
+          "error_code": 502,
+          "message": "Bad Gateway",
+          "count": 6
+        }
+      }
+    ],
+    "Alert Ops Team – Critical (Mock)1": [
+      {
+        "json": {
+          "source": "external",
+          "service": "payment-api",
+          "error_code": 502,
+          "message": "Bad Gateway",
+          "count": 6
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Error Detection Trigger": {
+      "main": [
+        [
+          {
+            "node": "Merge Event Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "External Event Webhook": {
+      "main": [
+        [
+          {
+            "node": "Merge Event Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Proactive Health Check": {
+      "main": [
+        [
+          {
+            "node": "Merge Event Sources",
+            "type": "main",
+            "index": 2
+          },
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Event Sources": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Extract Error Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Error Context": {
+      "main": [
+        [
+          {
+            "node": "Rule-Based Decision Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-4 Language Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Decision Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Historical Context Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Remediation Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Historical Pattern Lookup Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Custom Recovery Logic Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Severity & Confidence": {
+      "main": [
+        [
+          {
+            "node": "Execute Critical Remediation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute High Priority Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Medium Priority Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Team – Manual Review (Mock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Critical Remediation": {
+      "main": [
+        [
+          {
+            "node": "Alert Ops Team – Critical (Mock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute High Priority Action": {
+      "main": [
+        [
+          {
+            "node": "Wait for System Stabilization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for System Stabilization": {
+      "main": [
+        [
+          {
+            "node": "Verify Remediation Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Remediation Success": {
+      "main": [
+        [
+          {
+            "node": "Check Remediation Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Remediation Success": {
+      "main": [
+        [
+          {
+            "node": "Log Success to Learning DB",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Failure & Escalate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Failure & Escalate": {
+      "main": [
+        [
+          {
+            "node": "Notify Team – Remediation Failed (Mock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Success to Learning DB": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Learning Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Medium Priority Action": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Learning Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue for Human Review": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Learning Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Learning Metrics": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Ops Team – Critical (Mock)": {
+      "main": [
+        [
+          {
+            "node": "Wait for System Stabilization",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Team – Remediation Failed (Mock)": {
+      "main": [
+        [
+          {
+            "node": "Send Detailed Incident Report (Mock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Detailed Incident Report (Mock)": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Learning Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Team – Manual Review (Mock)": {
+      "main": [
+        [
+          {
+            "node": "Queue for Human Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Merge Event Sources",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "AI Decision Intelligence Engine (Disabled – Credit Limit)": {
+      "main": [
+        []
+      ]
+    },
+    "Rule-Based Decision Engine": {
+      "main": [
+        [
+          {
+            "node": "Route by Severity & Confidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Store Optimization Insights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "External Event Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Merge Event Sources1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Proactive Health Check1": {
+      "main": [
+        [
+          {
+            "node": "Merge Event Sources1",
+            "type": "main",
+            "index": 2
+          },
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration1": {
+      "main": [
+        [
+          {
+            "node": "Extract Error Context1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Error Context1": {
+      "main": [
+        [
+          {
+            "node": "Rule-Based Decision Engine1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Event Sources1": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GPT-4 Language Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Decision Output1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Historical Context Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Remediation Tool1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Historical Pattern Lookup Tool1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Custom Recovery Logic Tool1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Decision Intelligence Engine (Disabled – Credit Limit)1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Severity & Confidence1": {
+      "main": [
+        [
+          {
+            "node": "Execute Critical Remediation1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute High Priority Action1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Medium Priority Action1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Team – Manual Review (Mock)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Critical Remediation1": {
+      "main": [
+        [
+          {
+            "node": "Alert Ops Team – Critical (Mock)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute High Priority Action1": {
+      "main": [
+        [
+          {
+            "node": "Wait for System Stabilization1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for System Stabilization1": {
+      "main": [
+        [
+          {
+            "node": "Verify Remediation Success1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Remediation Success1": {
+      "main": [
+        [
+          {
+            "node": "Check Remediation Success1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Remediation Success1": {
+      "main": [
+        [
+          {
+            "node": "Log Success to Learning DB1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Failure & Escalate1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Success to Learning DB1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Learning Metrics1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Failure & Escalate1": {
+      "main": [
+        [
+          {
+            "node": "Notify Team – Remediation Failed (Mock)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Medium Priority Action1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Learning Metrics1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue for Human Review1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Learning Metrics1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Learning Metrics1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Merge Event Sources1",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Alert Ops Team – Critical (Mock)1": {
+      "main": [
+        [
+          {
+            "node": "Wait for System Stabilization1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Team – Remediation Failed (Mock)1": {
+      "main": [
+        [
+          {
+            "node": "Send Detailed Incident Report (Mock)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Detailed Incident Report (Mock)1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Learning Metrics1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Team – Manual Review (Mock)1": {
+      "main": [
+        [
+          {
+            "node": "Queue for Human Review1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rule-Based Decision Engine1": {
+      "main": [
+        [
+          {
+            "node": "Route by Severity & Confidence1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields3": {
+      "main": [
+        [
+          {
+            "node": "Store Optimization Insights1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1
+  },
+  "versionId": "50c4f3a4-d45a-442a-a5b4-8d72fb276bc3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0832296f5779fceeb01ffcc5a2dd0eca95c08e1e3aad8f29e4c1868f7faedb0a"
+  },
+  "id": "-LnLoVwJbqRwyq99JIZLo",
+  "tags": []
+}

@@ -1,0 +1,9 @@
+
+## 🎯 Use Cases
+- Cloud system self-healing
+- DevOps incident automation
+- AI-assisted monitoring systems
+
+## 👩‍💻 Author
+Anujna Poonacha  
+Final Year Engineering Student | AI & Automation Enthusiast
